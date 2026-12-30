@@ -333,7 +333,7 @@ For commands to run and deploy the site, see [Run locally](#run-locally) and [Be
 
 ## 9. Testing
 
-| What | Result on December 29, 2026 | Kept in the project? |
+| What | Latest result (December 29 or 30, 2026) | Kept in the project? |
 | --- | --- | --- |
 | Angular unit test (form and call bar present) | Passed | Yes |
 | 22 sign-in and permission checks against a temporary database | All passed | No |
@@ -341,10 +341,26 @@ For commands to run and deploy the site, see [Run locally](#run-locally) and [Be
 | Real Gmail email | Accepted by Gmail | Not applicable |
 | Real Twilio text | Accepted, then undelivered: error 30032 | Not applicable |
 | Chat box against a stand-in API (reply, error, mobile width) | Passed | No |
-| Chat endpoint against a stand-in Claude server: reply, refusal, error, input rules, rate limit | Passed | No |
-| Real Claude reply | Not yet tested: needs an API key | Not applicable |
+| Chat endpoint against a stand-in Claude server, 16 checks (below) | All passed on December 30 | Yes |
+| Real Claude reply | Not yet tested: on December 30 the API refused the request because the account had no credit | Yes |
 
-There is no .NET test project yet.
+There is no .NET test project yet. The chat tests are Python scripts in `tests/chat/`. They need
+Python, the client packages and SQL Server on `localhost`, and were run on Windows. Each uses a
+separate `VetClinicDb_ChatTest` database and removes it afterwards. Run from the repository root,
+with nothing else on ports 5080, 4300 and 5999:
+
+```powershell
+python tests/chat/stand_in_test.py      # free: a stand-in replaces the Claude API
+python tests/chat/real_test.py --yes    # paid: asks Claude four questions; read the answers yourself
+```
+
+| Stand-in test area | Checks that passed |
+| --- | --- |
+| Replies | Reply returned; arrives in pieces; refusal message shown through the website proxy |
+| Request to Claude | Model and limits; fallback setting; all six prices; safety instructions |
+| Errors | A service error and a rejected key return 503 without details |
+| Input | Empty, blank, over 500 characters and wrong turn order rejected, and never sent to Claude |
+| Limits | 11th request in a minute blocked; daily cap (tested at 2) |
 
 ## 10. Limitations and next steps
 
@@ -357,7 +373,7 @@ There is no .NET test project yet.
 | Users cannot change their own password; no audit log | Add both before wider staff use |
 | Rate limits and alert worker assume one API instance | Use a shared store and job locking before scaling out |
 | Requests are kept indefinitely; list shows latest 500 | Set a retention period and add paging |
-| Few automated tests | Add API integration tests and a build pipeline |
+| Few automated tests | Add tests for sign-in and the admin API, and a build pipeline |
 
 ## 11. Screenshots
 

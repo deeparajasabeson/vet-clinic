@@ -34,7 +34,9 @@ npm --prefix client test -- --watch=false --include src/app/landing.spec.ts  # o
 npm --prefix client test -- --watch=false --filter "call bar"                # by test name
 ```
 
-There is no lint script. There are no API tests. Check API changes by calling the running endpoints.
+There is no lint script. The only API tests cover the chat assistant: `python tests/chat/stand_in_test.py` (free, uses a
+stand-in for Claude). `tests/chat/real_test.py` makes paid calls, so ask before running it. Check
+other API changes by calling the running endpoints.
 
 ## Layout
 
