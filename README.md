@@ -64,6 +64,28 @@ variables, with `__` in place of `:` (for example `Admin__Password`).
 Recipients are set in `api/appsettings.json`. Each alert is tried 3 times, about a minute apart.
 The admin screen shows the result, and **Send alerts again** retries requests that were not delivered.
 
+## Chat assistant
+
+The "Ask a question" button on the website opens an AI assistant (Claude) that answers from the
+clinic's address, phone, services and prices. It does not book appointments or give medical advice.
+
+It needs a Claude API key from the [Claude Console](https://platform.claude.com) with billing set up.
+Run this from the `api` folder, then restart the API:
+
+```powershell
+dotnet user-secrets set "Anthropic:ApiKey" "<your API key>"
+```
+
+In production set the environment variable `ANTHROPIC_API_KEY` instead. Without a key the chat box
+asks visitors to call.
+
+- `Chat:Model` in `api/appsettings.json` chooses the model (default `claude-opus-5-6`). A smaller model
+  such as `claude-haiku-5-5` costs much less per reply.
+- `Chat:DailyLimit` caps requests per day for all visitors together (default 200, reset on restart).
+  Each visitor is also limited to 10 per minute.
+- Visitors' chat messages are sent to Anthropic. This site does not store them. Claude Opus 5.6
+  requires 30-day data retention on the Claude account. Mention the assistant in your privacy policy.
+
 ## Sign-in and permissions
 
 | Action | Staff | Admin |
@@ -90,6 +112,7 @@ The admin screen shows the result, and **Send alerts again** retries requests th
 | Sign-in, tokens and roles | `api/Auth/`, `client/src/app/admin/auth.ts` |
 | Email and text alerts | `api/Notifications/` |
 | Appointment form | `client/src/app/appointment-form.*` |
+| Chat assistant | `api/Chat/`, `client/src/app/chat-widget.*` |
 | Colors and styles | `client/src/styles.scss` |
 | Services and prices (seed data) | `api/Data/ClinicDbContext.cs` |
 | API endpoints | `api/Program.cs` |
@@ -149,6 +172,7 @@ flowchart LR
   A -->|EF Core| D[("SQL Server<br/>VetClinicDb")]
   A -->|email| G["Gmail SMTP"]
   A -->|text| T["Twilio REST API"]
+  A -->|chat| L["Claude API"]
   B -->|loads| C["Google Maps and fonts<br/>Unsplash, randomuser"]
 ```
 
@@ -171,6 +195,7 @@ prefers reduced motion.
 | --- | --- |
 | Landing | Public page; loads services and prices from the API |
 | AppointmentForm | Reactive form, validation, sending and success states |
+| ChatWidget | Chat box; shows the reply as it arrives and keeps the history in the browser |
 | Admin | Sign-in, request list, filters, status changes; refreshes every 15 seconds |
 | Users | Account management, shown to admins only |
 | Auth, authInterceptor | Holds the access token in memory, adds it to admin calls, renews it once on 401 |
@@ -184,6 +209,7 @@ Routes: `/` (landing) and `/admin` (loaded on demand).
 | --- | --- | --- |
 | `GET /api/services` | Public | Services and prices in display order |
 | `POST /api/appointments` | Public, 5 per minute | Save a request (201) |
+| `POST /api/chat` | Public, 10 per minute and a daily cap | Stream the assistant's reply as plain text |
 | `POST /api/auth/login` | 5 per minute | Return access token and set refresh cookie |
 | `POST /api/auth/refresh` | Refresh cookie | Rotate the refresh token, return a new access token |
 | `POST /api/auth/logout` | Refresh cookie | Revoke the refresh token |
@@ -295,6 +321,8 @@ migrations; `database/schema.sql` is an idempotent script for production. Servic
 | --- | --- |
 | `ConnectionStrings:Clinic` | SQL Server connection |
 | `Admin:Password` | Password of the built-in `admin` account |
+| `Anthropic:ApiKey` | Claude API key for the chat assistant (secret) |
+| `Chat:Model`, `Chat:DailyLimit` | Assistant model and daily request cap |
 | `Jwt:Key` | Signing key, 32+ characters; required outside Development |
 | `Notifications:Email:Host`, `Port`, `To` | Mail server and recipient |
 | `Notifications:Email:Username`, `Password` | Gmail address and app password (secret) |
@@ -312,6 +340,9 @@ For commands to run and deploy the site, see [Run locally](#run-locally) and [Be
 | Browser checks: menu, services, map, form, admin, roles, mobile width | Passed | No |
 | Real Gmail email | Accepted by Gmail | Not applicable |
 | Real Twilio text | Accepted, then undelivered: error 30032 | Not applicable |
+| Chat box against a stand-in API (reply, error, mobile width) | Passed | No |
+| Chat endpoint against a stand-in Claude server: reply, refusal, error, input rules, rate limit | Passed | No |
+| Real Claude reply | Not yet tested: needs an API key | Not applicable |
 
 There is no .NET test project yet.
 

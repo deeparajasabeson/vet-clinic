@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using VetClinic.Api.Admin;
 using VetClinic.Api.Auth;
+using VetClinic.Api.Chat;
 using VetClinic.Api.Data;
 using VetClinic.Api.Models;
 using VetClinic.Api.Notifications;
@@ -23,8 +24,10 @@ builder.Services.AddSingleton<Notifier>();
 builder.Services.AddHostedService<NotificationWorker>();
 
 builder.Services.AddClinicAuth();
+builder.Services.AddSingleton<ChatAssistant>();
+builder.Services.AddSingleton<DailyBudget>();
 
-// Limit how often one visitor can submit the form or try a password.
+// Limit how often one visitor can submit the form, try a password or use the chat.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -32,6 +35,9 @@ builder.Services.AddRateLimiter(o =>
         o.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
             http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("chat", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
@@ -73,6 +79,7 @@ app.MapPost("/api/appointments", async (AppointmentInput input, ClinicDbContext 
     return Results.Created((string?)null, new { request.Id });
 }).RequireRateLimiting("appointments");
 
+app.MapChat();
 app.MapAuth();
 app.MapUsers();
 app.MapAdmin();

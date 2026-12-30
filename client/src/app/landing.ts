@@ -1,11 +1,12 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { AppointmentForm } from './appointment-form';
+import { ChatWidget } from './chat-widget';
 import { ClinicApi, ClinicService } from './clinic-api';
 
 @Component({
   selector: 'app-landing',
-  imports: [AppointmentForm, CurrencyPipe],
+  imports: [AppointmentForm, ChatWidget, CurrencyPipe],
   templateUrl: './landing.html',
 })
 export class Landing {
