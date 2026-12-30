@@ -110,3 +110,244 @@ dotnet ef migrations add UpdatePrices
 - Apply `database/schema.sql` to the production database (migrations run automatically only in Development).
 - Build the site with `npm --prefix client run build`, copy `client/dist/client/browser/*` into `api/wwwroot`, then `dotnet publish api -c Release`.
 - Serve over HTTPS. Behind a reverse proxy, configure forwarded headers so the form's rate limit applies per visitor.
+
+---
+
+# Design document
+
+Version 1.2, December 29, 2026. Also available as a
+[PDF](docs/BluePaws-Design-Document.pdf).
+
+| Item | Detail |
+| --- | --- |
+| Clinic address | 1115 Promontory Drive, Marietta, GA 30062 |
+| Stack | Angular 22, .NET 10 minimal API, SQL Server, Entity Framework Core 10 |
+| Status | Runs locally; not deployed. Email alerts tested with Gmail. Text alerts await Twilio toll-free verification. |
+
+"Blue Paws", the prices and the testimonials are sample content to be replaced before launch.
+
+## 1. Purpose and scope
+
+A landing page for a family veterinary clinic that presents services and prices and collects
+appointment requests. Staff are alerted to each request and manage it on a protected admin screen.
+
+| User | Needs |
+| --- | --- |
+| Visitor | Read about the clinic, see prices, find it on a map, call, or request an appointment. No sign-in. |
+| Staff | View requests, update their status, resend failed alerts. |
+| Admin | Everything Staff can do, plus delete requests and manage accounts. |
+
+**Out of scope today:** online calendar booking, payments, patient records, customer accounts and messages to customers.
+
+## 2. Architecture
+
+A single-page Angular application calls a .NET API. The API owns the database and all calls to the mail and text providers.
+
+```mermaid
+flowchart LR
+  B["Browser<br/>Angular 22 app"] -->|/api| A[".NET 10 API<br/>REST, JWT, notification worker"]
+  A -->|EF Core| D[("SQL Server<br/>VetClinicDb")]
+  A -->|email| G["Gmail SMTP"]
+  A -->|text| T["Twilio REST API"]
+  B -->|loads| C["Google Maps and fonts<br/>Unsplash, randomuser"]
+```
+
+In development the Angular server proxies `/api` to port 5080. In production the built Angular files
+are served from the API's `wwwroot`, so both share one origin.
+
+## 3. Front end
+
+- Top bar: phone, address and social media icons (links are placeholders).
+- Sticky header with a text logo and a menu that scrolls to Home, About, Services & Prices, Testimonials and Location.
+- Hero with the appointment form (name, phone, email, message, Send).
+- About, service cards with prices, testimonials with photos, map with directions, footer.
+- Fixed bottom bar: "Call to make an appointment" with +1-678.662.9052.
+
+**Visual design:** navy `#0B2A4A`, blue `#1F5F99`, light blue `#DBEAFA` on white. Playfair Display for
+headings, Inter for text. The layout adapts at 960px and 640px; smooth scrolling is off when the visitor
+prefers reduced motion.
+
+| Component or service | Responsibility |
+| --- | --- |
+| Landing | Public page; loads services and prices from the API |
+| AppointmentForm | Reactive form, validation, sending and success states |
+| Admin | Sign-in, request list, filters, status changes; refreshes every 15 seconds |
+| Users | Account management, shown to admins only |
+| Auth, authInterceptor | Holds the access token in memory, adds it to admin calls, renews it once on 401 |
+| ClinicApi, AdminApi | Typed HTTP calls |
+
+Routes: `/` (landing) and `/admin` (loaded on demand).
+
+## 4. API
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/services` | Public | Services and prices in display order |
+| `POST /api/appointments` | Public, 5 per minute | Save a request (201) |
+| `POST /api/auth/login` | 5 per minute | Return access token and set refresh cookie |
+| `POST /api/auth/refresh` | Refresh cookie | Rotate the refresh token, return a new access token |
+| `POST /api/auth/logout` | Refresh cookie | Revoke the refresh token |
+| `GET /api/admin/appointments` | Staff, Admin | Latest 500 requests and alert setup state |
+| `PUT /api/admin/appointments/{id}/status` | Staff, Admin | New, Contacted, Scheduled or Closed |
+| `POST /api/admin/appointments/{id}/resend` | Staff, Admin | Queue undelivered alerts again |
+| `DELETE /api/admin/appointments/{id}` | Admin | Permanently delete a request |
+| `GET`, `POST /api/admin/users` | Admin | List and add accounts |
+| `DELETE /api/admin/users/{id}` | Admin | Remove an account (not `admin` or yourself) |
+
+Input is checked in the browser and again by the API:
+
+| Field | Rule |
+| --- | --- |
+| Name | Required, 2 to 100 characters |
+| Phone | Required, at least 7 characters of digits and phone punctuation, up to 30 |
+| Email | Required, valid address, up to 200 |
+| Message | Optional, up to 1000 |
+
+Invalid input returns 400 and too many requests return 429. Unhandled errors return a problem response without internal details.
+
+## 5. Data model
+
+```mermaid
+erDiagram
+  Users ||--o{ RefreshTokens : has
+  Users {
+    int Id PK
+    string Username UK
+    string PasswordHash
+    string Role
+  }
+  RefreshTokens {
+    int Id PK
+    int UserId FK
+    string TokenHash UK
+    datetime ExpiresUtc
+  }
+  Services {
+    int Id PK
+    string Name
+    string Description
+    decimal Price
+    bool IsStartingPrice
+    int SortOrder
+  }
+  AppointmentRequests {
+    int Id PK
+    string Name
+    string Phone
+    string Email
+    string Message
+    datetime CreatedAtUtc
+    string Status
+    string EmailStatus
+    string SmsStatus
+    int EmailAttempts
+    int SmsAttempts
+    datetime LastAttemptUtc
+  }
+```
+
+Status values are stored as text. Deleting a user deletes their refresh tokens. Schema changes are EF Core
+migrations; `database/schema.sql` is an idempotent script for production. Services are seeded by migration.
+
+| Service | Sample price |
+| --- | --- |
+| Wellness Exam | $65 |
+| Vaccinations | from $28 |
+| Dental Cleaning | from $285 |
+| Spay & Neuter | from $250 |
+| Diagnostics & Lab | from $95 |
+| Microchipping | $55 |
+
+## 6. Key flows
+
+**Appointment request and alerts**
+
+1. The visitor submits the form; the API validates and saves it with both alerts Pending.
+2. The API replies at once, so a slow provider never delays or loses a request.
+3. A background worker checks every 5 seconds and sends email and text separately.
+4. A failure is retried after at least a minute, up to 3 attempts, then marked Failed.
+5. A channel without settings is marked "Not set up". Staff can resend from the admin screen.
+
+**"Sent" means the provider accepted the message, not that it arrived.** For example, Twilio can accept a text that a carrier later blocks.
+
+**Sign-in and session**
+
+1. The API checks the password hash and returns a 15-minute JWT plus a refresh token in a cookie.
+2. Admin calls send the JWT as a Bearer token.
+3. When it expires, the app trades the cookie for a new JWT and new refresh token, then retries.
+4. The session ends at sign-out or 8 hours after sign-in.
+
+## 7. Security and privacy
+
+| Area | Design |
+| --- | --- |
+| Passwords | Salted PBKDF2 hashes (ASP.NET PasswordHasher); 10 characters minimum |
+| Access token | HMAC-SHA256 JWT with issuer and audience checks; kept in memory only |
+| Revocation | Each admin call confirms the account still exists with the same role |
+| Refresh token | Random, single use, only its hash stored; cookie is HttpOnly, SameSite=Strict, limited to `/api/auth`, Secure over HTTPS |
+| Abuse | Rate limits on the public form and sign-in; same response time for unknown users |
+| Secrets | .NET user secrets in development, environment variables in production; none in source files |
+| Personal data | Name, phone, email and message are stored in SQL Server and included in the email alert; the text carries name and phone |
+
+## 8. Configuration and deployment
+
+| Setting | Purpose |
+| --- | --- |
+| `ConnectionStrings:Clinic` | SQL Server connection |
+| `Admin:Password` | Password of the built-in `admin` account |
+| `Jwt:Key` | Signing key, 32+ characters; required outside Development |
+| `Notifications:Email:Host`, `Port`, `To` | Mail server and recipient |
+| `Notifications:Email:Username`, `Password` | Gmail address and app password (secret) |
+| `Notifications:Sms:AccountSid`, `AuthToken`, `From` | Twilio account and sending number (secret) |
+| `Notifications:Sms:To` | Number that receives texts |
+
+For commands to run and deploy the site, see [Run locally](#run-locally) and [Before going live](#before-going-live).
+
+## 9. Testing
+
+| What | Result on December 29, 2026 | Kept in the project? |
+| --- | --- | --- |
+| Angular unit test (form and call bar present) | Passed | Yes |
+| 22 sign-in and permission checks against a temporary database | All passed | No |
+| Browser checks: menu, services, map, form, admin, roles, mobile width | Passed | No |
+| Real Gmail email | Accepted by Gmail | Not applicable |
+| Real Twilio text | Accepted, then undelivered: error 30032 | Not applicable |
+
+There is no .NET test project yet.
+
+## 10. Limitations and next steps
+
+| Limitation | Suggested next step |
+| --- | --- |
+| Text alerts blocked until the toll-free number is verified | Finish verification, then send a test and check delivery |
+| No delivery receipts | Record Twilio status callbacks |
+| Sample name, prices, testimonials, photos, social links | Replace with real content before launch |
+| Images load from third-party sites | Host the clinic's own images |
+| Users cannot change their own password; no audit log | Add both before wider staff use |
+| Rate limits and alert worker assume one API instance | Use a shared store and job locking before scaling out |
+| Requests are kept indefinitely; list shows latest 500 | Set a retention period and add paging |
+| Few automated tests | Add API integration tests and a build pipeline |
+
+## 11. Screenshots
+
+### Home page
+![Home page with top bar, menu, appointment form and call bar](docs/images/home.jpg)
+
+### About section
+![About section with a photo of two dogs and key points](docs/images/about.jpg)
+
+### Services & Prices section
+![Six service cards with sample prices](docs/images/services.jpg)
+
+### Testimonials section
+Sample testimonials with stock portraits, to be replaced before launch.
+
+![Three sample testimonials](docs/images/testimonials.jpg)
+
+### Location section
+![Address, phone, directions button and map](docs/images/location.jpg)
+
+### Admin screen
+The requests are made-up sample data, and the Sent labels come from local test servers.
+
+![Admin screen listing appointment requests](docs/images/admin.jpg)
