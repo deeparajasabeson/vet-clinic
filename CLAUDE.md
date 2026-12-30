@@ -8,6 +8,21 @@ SQL Server.
 
 `README.md` has setup, the API table, the data model and the full design. Read it before larger changes.
 
+## Environment
+
+The development machine, as checked on December 30, 2026:
+
+- Windows 11 Pro with Windows PowerShell 5.1, so no `&&` or `||` between commands.
+- .NET SDK 10.0.402 (`global.json` allows later patches only), Node 24, npm 12.
+- Python 3.15, needed only for `tests/chat/`. Playwright is not installed.
+- SQL Server is the default instance (`MSSQLSERVER` service) on `localhost`.
+- Port 4200 is sometimes taken by an unrelated Angular app. Check what is serving it before testing
+  against it, leave that app running, and start this site with `npm --prefix client start -- --port 4300`.
+- Email and text alert secrets are set, so assume a new appointment sends real messages.
+- The API key is read from user secrets in Development. Never pass it on a command line that is
+  logged or shared.
+- Git's "LF will be replaced by CRLF" warnings are expected.
+
 ## Commands
 
 Run from the repository root, in PowerShell. SQL Server must be on `localhost` with Windows
