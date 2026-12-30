@@ -1,0 +1,24 @@
+<section class="card users">
+  <h3>Staff accounts</h3>
+  <ul>
+    @for (u of users(); track u.id) {
+      <li>
+        <span><strong>{{ u.username }}</strong> <span class="badge">{{ u.role }}</span></span>
+        @if (u.username !== 'admin') {
+          <button type="button" class="link danger" (click)="remove(u)">Delete</button>
+        }
+      </li>
+    }
+  </ul>
+
+  <form class="user-form" [formGroup]="form" (ngSubmit)="add()">
+    <input formControlName="username" placeholder="Username" aria-label="Username" autocomplete="off">
+    <input type="password" formControlName="password" placeholder="Password (10+ characters)" aria-label="Password" autocomplete="new-password">
+    <select formControlName="role" aria-label="Role">
+      <option value="Staff">Staff</option>
+      <option value="Admin">Admin</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Add account</button>
+  </form>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+</section>

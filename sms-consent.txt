@@ -1,0 +1,36 @@
+SMS CONSENT RECORD (OPT-IN)
+
+Business name:    Blue Paws Vetnary Clinic
+Business address: 1115 Promontory Drive, Marietta, GA 30062
+Contact email:    deeparajasabeson@gmail.com
+
+WHO RECEIVES THE MESSAGES
+Only the business owner, at +1-678-662-9052. No messages are sent to customers
+or to website visitors.
+
+WHAT IS SENT
+An internal alert each time a visitor submits an appointment request on the
+business website. Example:
+
+  "[Business name]: new appointment request from Jane Doe, 555-010-0100.
+  See the admin screen for details."
+
+No marketing or promotional messages are sent.
+
+HOW OFTEN
+One message for each appointment request. Frequency varies.
+Message and data rates may apply.
+
+HOW TO STOP OR GET HELP
+Reply STOP to stop messages. Reply HELP for help, or email
+deeparajasabeson@gmail.com.
+
+CONSENT
+I own or control the phone number +1-678-662-9052, and I agree to receive the
+text messages described above. Consent is not a condition of any purchase.
+
+Name:      ______________________________
+
+Signature: ______________________________
+
+Date:      ______________________________

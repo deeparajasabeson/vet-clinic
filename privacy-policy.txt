@@ -1,0 +1,42 @@
+PRIVACY POLICY
+
+Blue Paws Vetnary Clinic
+1115 Promontory Drive, Marietta, GA 30062
+Effective date: 12/29/2026
+
+WHAT WE COLLECT
+When you request an appointment we collect your name, phone number, email
+address and any message you write.
+
+HOW WE USE IT
+We use it only to contact you about your request and to schedule and provide
+veterinary care.
+
+SERVICE PROVIDERS
+Your request is stored in our database. We use Google (Gmail) to send our staff
+an email about your request, and Twilio to send the business owner a text alert.
+The website also loads a map and fonts from Google, and images from Unsplash and
+randomuser.me. Those services receive technical information such as your IP
+address.
+
+WE DO NOT SELL YOUR INFORMATION
+We do not sell or rent your personal information. No mobile information, text
+messaging opt-in data or consent is shared with third parties or affiliates for
+marketing or promotional purposes.
+
+TEXT MESSAGES
+Text alerts go only to the business owner. Website visitors do not receive text
+messages from us. The owner can reply STOP to stop them or HELP for help.
+Message and data rates may apply.
+
+COOKIES
+The public website sets no cookies of its own. The staff sign-in page uses a
+cookie to keep staff signed in.
+
+KEEPING AND DELETING INFORMATION
+We keep appointment requests until they are no longer needed. To see, correct or
+delete your information, email us at the address below.
+
+CONTACT
+deeparajasabeson@gmail.com
++1-678-662-9052
