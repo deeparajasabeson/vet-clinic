@@ -63,6 +63,7 @@ variables, with `__` in place of `:` (for example `Admin__Password`).
 
 Recipients are set in `api/appsettings.json`. Each alert is tried 3 times, about a minute apart.
 The admin screen shows the result, and **Send alerts again** retries requests that were not delivered.
+<img width="1280" height="853" alt="image" src="https://github.com/user-attachments/assets/1f6d9a11-a2ab-4056-a32e-013b3319c72c" />
 
 ## Chat assistant
 
